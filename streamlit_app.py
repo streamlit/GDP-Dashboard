@@ -120,134 +120,138 @@ with summary_col1:
     st.metric('Selected Countries', len(selected_countries))
 
 with summary_col2:
-    st.metric('Selected Region', selected_region)
+    st.metric('Available Countries', len(country_options))
 
 with summary_col3:
-    st.metric('Year Range', f"{from_year} - {to_year}")
+    st.metric('Selected Region', selected_region)
 
 with summary_col4:
-    total_countries = len(country_info)
-    st.metric('Total Countries', total_countries)
+    st.metric('Year Range', f"{from_year} - {to_year}")
 
 if selected_countries:
     st.info(f"Showing: {', '.join(selected_country_labels[:5])}{'...' if len(selected_country_labels) > 5 else ''}")
 
 st.divider()
 
-filtered_gdp_df = gdp_df[
-    (gdp_df['Country Code'].isin(selected_countries))
-    & (gdp_df['Year'] <= to_year)
-    & (from_year <= gdp_df['Year'])
-]
-
-filtered_gdp_df = filtered_gdp_df.dropna(subset=['GDP'])
-
-if len(filtered_gdp_df) == 0 and selected_countries:
-    st.warning('No GDP data available for the selected countries and year range.')
+if len(country_options) == 0:
+    st.error('❌ No countries found. Please adjust your search or region filter.')
+elif len(selected_countries) == 0:
+    st.warning('⚠️ No countries selected. Please select at least one country from the dropdown above.')
 else:
-    st.header('GDP over time', divider='gray')
-    st.line_chart(
-        filtered_gdp_df,
-        x='Year',
-        y='GDP',
-        color='Country Code',
-    )
+    filtered_gdp_df = gdp_df[
+        (gdp_df['Country Code'].isin(selected_countries))
+        & (gdp_df['Year'] <= to_year)
+        & (from_year <= gdp_df['Year'])
+    ]
 
-    st.divider()
+    filtered_gdp_df = filtered_gdp_df.dropna(subset=['GDP'])
 
-    st.header('YoY GDP Growth Rate', divider='gray')
-    
-    growth_data = []
-    for country in selected_countries:
-        country_data = filtered_gdp_df[filtered_gdp_df['Country Code'] == country].sort_values('Year')
-        if len(country_data) > 1:
-            country_data = country_data.copy()
-            country_data['Growth Rate'] = country_data['GDP'].pct_change() * 100
-            country_data = country_data.dropna(subset=['Growth Rate'])
-            growth_data.append(country_data)
-    
-    if growth_data:
-        growth_df = pd.concat(growth_data, ignore_index=True)
-        
-        if len(growth_df) > 0:
-            st.line_chart(
-                growth_df,
-                x='Year',
-                y='Growth Rate',
-                color='Country Code',
-            )
-            st.caption('Year-over-Year GDP Growth Rate (%)')
-        else:
-            st.info('Not enough data to calculate growth rates for the selected period.')
+    if len(filtered_gdp_df) == 0:
+        st.warning('No GDP data available for the selected countries and year range.')
     else:
-        st.info('No growth rate data available for the selected countries.')
+        st.header('GDP over time', divider='gray')
+        st.line_chart(
+            filtered_gdp_df,
+            x='Year',
+            y='GDP',
+            color='Country Code',
+        )
 
-    st.divider()
+        st.divider()
 
-    st.header(f'GDP in {to_year}', divider='gray')
-
-    first_year = filtered_gdp_df[filtered_gdp_df['Year'] == from_year]
-    last_year = filtered_gdp_df[filtered_gdp_df['Year'] == to_year]
-
-    cols = st.columns(4)
-
-    for i, country in enumerate(selected_countries):
-        col = cols[i % len(cols)]
+        st.header('YoY GDP Growth Rate', divider='gray')
         
-        with col:
-            country_last_data = last_year[last_year['Country Code'] == country]
-            country_first_data = first_year[first_year['Country Code'] == country]
+        growth_data = []
+        for country in selected_countries:
+            country_data = filtered_gdp_df[filtered_gdp_df['Country Code'] == country].sort_values('Year')
+            if len(country_data) > 1:
+                country_data = country_data.copy()
+                country_data['Growth Rate'] = country_data['GDP'].pct_change() * 100
+                country_data = country_data.dropna(subset=['Growth Rate'])
+                growth_data.append(country_data)
+        
+        if growth_data:
+            growth_df = pd.concat(growth_data, ignore_index=True)
             
-            if len(country_last_data) == 0:
-                st.metric(
-                    label=f'{country} GDP',
-                    value='No data',
-                    delta='n/a',
-                    delta_color='off'
+            if len(growth_df) > 0:
+                st.line_chart(
+                    growth_df,
+                    x='Year',
+                    y='Growth Rate',
+                    color='Country Code',
                 )
-                continue
-            
-            last_gdp = country_last_data['GDP'].iat[0] / 1000000000
-            
-            if len(country_first_data) == 0 or math.isnan(country_first_data['GDP'].iat[0]):
-                st.metric(
-                    label=f'{country} GDP',
-                    value=f'{last_gdp:,.0f}B',
-                    delta='n/a',
-                    delta_color='off'
-                )
+                st.caption('Year-over-Year GDP Growth Rate (%)')
             else:
-                first_gdp = country_first_data['GDP'].iat[0] / 1000000000
-                if math.isnan(first_gdp) or first_gdp == 0:
-                    growth = 'n/a'
-                    delta_color = 'off'
+                st.info('Not enough data to calculate growth rates for the selected period.')
+        else:
+            st.info('No growth rate data available for the selected countries.')
+
+        st.divider()
+
+        st.header(f'GDP in {to_year}', divider='gray')
+
+        first_year = filtered_gdp_df[filtered_gdp_df['Year'] == from_year]
+        last_year = filtered_gdp_df[filtered_gdp_df['Year'] == to_year]
+
+        cols = st.columns(4)
+
+        for i, country in enumerate(selected_countries):
+            col = cols[i % len(cols)]
+            
+            with col:
+                country_last_data = last_year[last_year['Country Code'] == country]
+                country_first_data = first_year[first_year['Country Code'] == country]
+                
+                if len(country_last_data) == 0:
+                    st.metric(
+                        label=f'{country} GDP',
+                        value='No data',
+                        delta='n/a',
+                        delta_color='off'
+                    )
+                    continue
+                
+                last_gdp = country_last_data['GDP'].iat[0] / 1000000000
+                
+                if len(country_first_data) == 0 or math.isnan(country_first_data['GDP'].iat[0]):
+                    st.metric(
+                        label=f'{country} GDP',
+                        value=f'{last_gdp:,.0f}B',
+                        delta='n/a',
+                        delta_color='off'
+                    )
                 else:
-                    growth = f'{last_gdp / first_gdp:,.2f}x'
-                    delta_color = 'normal'
+                    first_gdp = country_first_data['GDP'].iat[0] / 1000000000
+                    if math.isnan(first_gdp) or first_gdp == 0:
+                        growth = 'n/a'
+                        delta_color = 'off'
+                    else:
+                        growth = f'{last_gdp / first_gdp:,.2f}x'
+                        delta_color = 'normal'
 
-                st.metric(
-                    label=f'{country} GDP',
-                    value=f'{last_gdp:,.0f}B',
-                    delta=growth,
-                    delta_color=delta_color
-                )
+                    st.metric(
+                        label=f'{country} GDP',
+                        value=f'{last_gdp:,.0f}B',
+                        delta=growth,
+                        delta_color=delta_color
+                    )
 
-    st.divider()
+        st.divider()
 
-    st.header('Data Summary Statistics', divider='gray')
-    
-    if len(filtered_gdp_df) > 0:
-        summary_stats = filtered_gdp_df.groupby('Country Code')['GDP'].agg([
-            'count', 'min', 'max', 'mean', 'std'
-        ]).round(2)
+        st.header('Data Summary Statistics', divider='gray')
         
-        summary_stats['min'] = summary_stats['min'] / 1000000000
-        summary_stats['max'] = summary_stats['max'] / 1000000000
-        summary_stats['mean'] = summary_stats['mean'] / 1000000000
-        summary_stats['std'] = summary_stats['std'] / 1000000000
-        
-        summary_stats.columns = ['Data Points', 'Min GDP (B)', 'Max GDP (B)', 'Avg GDP (B)', 'Std Dev (B)']
-        
-        st.dataframe(summary_stats, width='stretch')
-        
-        st.caption('Note: All values in billions of USD. Missing values are excluded from calculations.')
+        if len(filtered_gdp_df) > 0:
+            summary_stats = filtered_gdp_df.groupby('Country Code')['GDP'].agg([
+                'count', 'min', 'max', 'mean', 'std'
+            ]).round(2)
+            
+            summary_stats['min'] = summary_stats['min'] / 1000000000
+            summary_stats['max'] = summary_stats['max'] / 1000000000
+            summary_stats['mean'] = summary_stats['mean'] / 1000000000
+            summary_stats['std'] = summary_stats['std'] / 1000000000
+            
+            summary_stats.columns = ['Data Points', 'Min GDP (B)', 'Max GDP (B)', 'Avg GDP (B)', 'Std Dev (B)']
+            
+            st.dataframe(summary_stats, width='stretch')
+            
+            st.caption('Note: All values in billions of USD. Missing values are excluded from calculations.')
